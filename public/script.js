@@ -25,6 +25,7 @@ async function api(path = '', options = {}) {
   });
   let data;
   try { data = await response.json(); } catch { data = {}; }
+  if (response.status === 401) { window.location.replace('/auth.html'); throw new Error('Please sign in again.'); }
   if (!response.ok) throw new Error(data.error || 'Request failed. Please try again.');
   return data;
 }
@@ -162,4 +163,25 @@ const now = new Date();
 byId('today-label').textContent = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(now);
 byId('date-card-day').textContent = new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(now);
 byId('date-card-month').textContent = new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric', year: 'numeric' }).format(now);
-loadTasks();
+async function startApp() {
+  try {
+    const response = await fetch('/api/auth');
+    const data = await response.json();
+    if (!data.user) { window.location.replace('/auth.html'); return; }
+    byId('user-name').textContent = data.user.name;
+    byId('user-email').textContent = data.user.email;
+    byId('user-avatar').textContent = data.user.name.trim().charAt(0).toUpperCase();
+    await loadTasks();
+  } catch {
+    setError('Could not verify your session. Please try again.');
+  }
+}
+
+document.querySelectorAll('[data-logout]').forEach((button) => button.addEventListener('click', async () => {
+  button.disabled = true;
+  try {
+    await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) });
+  } finally { window.location.replace('/auth.html'); }
+}));
+
+startApp();
